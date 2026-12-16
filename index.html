@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用结构化 Prompt 或 task.md 交接任务，或通过 agent-cast 在主 CLI 会话中调用另一 CLI 独立出方案、交叉审设计与盲审打分。">
+  <title>Gemini × Codex 协作指南</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%232563eb' d='M0 12 14 3 21 7 7 16 21 25 14 29 0 20Z'/%3E%3Cpath fill='%23059669' d='M32 12 25 8 12 16 25 24 32 20Z'/%3E%3C/svg%3E">
+  <script>
+    try {
+      if (localStorage.getItem('cli-guide-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fff; --wash: #fafbfd; --soft: #f4f6fa; --line: #e2e8f0; --edge: #d3dce8;
+      --ink: #101828; --text: #1e293b; --body: #455369; --muted: #64748b; --faint: #8896aa;
+      --blue: #2563eb; --blue-text: #2059ce; --ice: #eff5ff; --blue-line: #cbdfff;
+      --green: #059669; --green-text: #047857; --mint: #ecfbf5; --green-line: #bee9da;
+      --grid: #dbe3ee; --trace: #c6d4e6; --chip-top: #fff; --chip-glow: #ffffffa6;
+      --shadow: 0 1px 2px #0f244509; --rail: 252px; --bar: 68px;
+      --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+    @media screen {
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #101620; --wash: #131b27; --soft: #1b2534; --line: #283548; --edge: #37485f;
+        --ink: #f3f6fd; --text: #dee7f5; --body: #bfccdc; --muted: #9babc0; --faint: #8396af;
+        --blue: #7aaaff; --blue-text: #93baff; --ice: #182d4d; --blue-line: #304e7c;
+        --green: #40d5a6; --green-text: #61deba; --mint: #10352e; --green-line: #245649;
+        --grid: #2d3b4e; --trace: #364a63; --chip-top: #203754; --chip-glow: #badeff33;
+        --shadow: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + 28px); }
+    body { margin: 0; background: var(--paper); color: var(--text); font: 16px/1.8 var(--ui); -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
+    a { color: inherit; text-decoration: none; }
+    button { cursor: pointer; font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+    [hidden], .narrow, .mobile-only, .print-only { display: none !important; }
+    ::selection { background: var(--blue-line); color: var(--ink); }
+    h1, h2, h3, h4, p, figure, pre, ul, dl, dd { margin: 0; }
+    h1, h2, h3, h4, strong { color: var(--ink); }
+    h1, h2, h3, h4 { line-height: 1.38; text-wrap: balance; }
+    p { color: var(--body); }
+    svg { display: block; }
+    .icons { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .row { display: flex; align-items: center; gap: 9px; }
+    .frame { width: min(100% - 80px, 1232px); margin-inline: auto; }
+    .topbar { position: sticky; z-index: 10; top: 0; background: var(--paper); border-bottom: 1px solid var(--line); }
+    .top-inner { height: calc(var(--bar) - 1px); justify-content: space-between; }
+    .brand { gap: 13px; min-width: 0; }
+    .brand-mark { width: 35px; height: 35px; }
+    .author { font-size: 15px; font-weight: 650; color: var(--ink); letter-spacing: .02em; line-height: 1.4; }
+    .doc-label { font-size: 13px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 19px; margin-left: 6px; line-height: 20px; gap: 7px; }
+    .doc-label .icon, .export .icon { width: 16px; height: 16px; }
+    .tools { gap: 16px; flex: none; white-space: nowrap; }
+    .tool, .export, .copy { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+    .tool { color: var(--body); width: 36px; height: 36px; }
+    .tool .icon { width: 20px; height: 20px; }
+    .export { border: 1px solid var(--edge); background: var(--paper); height: 35px; padding: 0 14px; font-size: 13px; font-weight: 550; box-shadow: var(--shadow); gap: 8px; }
+    .tool:hover, .export:hover, .copy:hover { background: var(--soft); color: var(--ink); }
+    [data-theme="light"] .sun, [data-theme="dark"] .moon { display: none; }
+    .progress { position: absolute; bottom: -1px; height: 2px; width: 100%; background: linear-gradient(90deg,var(--blue) 15%,var(--green)); transform-origin: left; transform: scaleX(0); }
+    .layout { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); }
+    aside { position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); height: calc(100dvh - var(--bar)); overflow-y: auto; padding: 43px 27px 36px 0; border-right: 1px solid var(--line); scrollbar-width: thin; }
+    .toc-label { color: var(--muted); font-weight: 600; font-size: 13px; margin: 0 0 17px 12px; letter-spacing: .09em; }
+    .toc-label .icon { width: 16px; height: 16px; }
+    .toc a { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 7px; color: var(--body); line-height: 1.55; font-size: 14px; font-weight: 550; margin-top: 7px; }
+    .toc a:hover { color: var(--blue-text); background: var(--wash); }
+    .toc .num { font: 13px var(--mono); color: var(--muted); width: 18px; text-align: center; }
+    .toc .sub { border-left: 1px solid var(--line); margin: 4px 0 12px 21px; }
+    .toc .sub a { font-size: 13.5px; padding: 6px 0 6px 21px; margin: 0 0 0 -1px; font-weight: 400; border-radius: 0; border-left: 1px solid transparent; color: var(--muted); }
+    .toc a[aria-current], .toc a[aria-current] .num { background: var(--ice); color: var(--blue-text); }
+    .toc .sub a[aria-current], .toc .sub a:hover { color: var(--blue-text); border-color: var(--blue); background: none; }
+    .toc .sub a[aria-current] { font-weight: 600; }
+    .nav-end { margin-top: 23px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .nav-end a { color: var(--muted); font-size: 13.5px; }
+    .nav-end .icon { width: 17px; height: 17px; }
+    main { width: min(860px, 100% - 68px); margin-inline: auto; min-width: 0; padding: 49px 0 58px; }
+    .kicker { font: 600 12px/1.5 var(--mono); color: var(--blue-text); letter-spacing: .14em; gap: 10px; }
+    .kicker::before { content: ""; width: 25px; height: 2px; background: var(--blue); }
+    h1 { font-size: clamp(36px,4.1vw,54px); line-height: 1.22; letter-spacing: -.046em; font-weight: 730; margin: 13px 0 14px; }
+    h1 .times { color: var(--faint); font-weight: 350; margin-inline: .035em; }
+    h1 .title-cn { letter-spacing: -.04em; margin-left: .08em; white-space: nowrap; font-size: .92em; }
+    .lead { font-size: 17px; line-height: 1.8; }
+    .prereq { font-size: 14px; margin-top: 12px; gap: 7px; color: var(--muted); }
+    .prereq .icon { width: 16px; height: 16px; color: var(--green); }
+    code { font: .9em/1.5 var(--mono); color: var(--text); background: var(--soft); padding: .12em .34em; border-radius: 5px; }
+    .art { background-color: var(--wash); border: 1px solid var(--line); border-radius: 16px; margin-top: 22px; overflow: hidden; }
+    .overview { margin-top: 30px; background-image: radial-gradient(var(--grid) .85px, transparent 1px); background-size: 17px 17px; background-position: center; }
+    .art > svg:not(.icons) { width: 100%; height: auto; font-family: var(--ui); text-anchor: middle; fill: var(--ink); }
+    .art .caption { fill: var(--muted); font-size: 14px; }
+    .art .name { font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+    .art .label { font-size: 15px; font-weight: 600; }
+    .art .mono { font: 600 15px var(--mono); }
+    .gem { color: var(--blue-text); }
+    .cod { color: var(--green-text); }
+    .art .gem, .art .cod { fill: currentColor; }
+    .art .icon { fill: none; }
+    .art .box { fill: var(--paper); stroke: var(--edge); }
+    .art .blue-box { fill: var(--ice); stroke: var(--blue-line); }
+    .art .green-box { fill: var(--mint); stroke: var(--green-line); }
+    .wire { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+    .chapter, footer { border-top: 1px solid var(--line); margin-top: 54px; padding-top: 43px; }
+    #why { margin-top: 44px; padding-top: 36px; }
+    h2 { font-size: 28px; display: flex; align-items: baseline; gap: 14px; letter-spacing: -.025em; margin-bottom: 16px; }
+    .chapter-no { font: 600 17px/34px var(--mono); background: var(--ice); color: var(--blue-text); display: inline-block; border-radius: 9px; min-width: 36px; text-align: center; align-self: flex-start; margin-top: 3px; }
+    h3 { font-size: 21px; margin: 35px 0 13px; letter-spacing: -.01em; }
+    h3.step { display: flex; align-items: baseline; gap: 12px; }
+    .step span:first-child { flex: none; font: 600 12px/1.5 var(--mono); color: var(--blue-text); letter-spacing: .04em; }
+    h4 { font-size: 16px; }
+    p + p { margin-top: 12px; }
+    .table-wrap { margin-top: 20px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; color: var(--body); line-height: 1.75; table-layout: fixed; }
+    td, th { text-align: left; padding: 14px 18px; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { color: var(--text); font-weight: 600; }
+    thead th { background: var(--wash); font-size: 14px; }
+    tbody tr:last-child > * { border-bottom: none; }
+    tbody tr:hover { background: var(--wash); }
+    .compare th:first-child { width: 19%; }
+    .checks th:first-child { width: 25%; }
+    .checks th, .checks td { padding: 9px 14px; font-size: 14px; }
+    .compare .row { gap: 7px; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-top: 18px; }
+    .card { border: 1px solid var(--line); background: var(--paper); padding: 21px 22px; border-radius: 13px; }
+    .card p { margin-top: 10px; font-size: 14.5px; }
+    .role-name { font-weight: 650; font-size: 18px; }
+    .role-name svg { width: 24px; height: 24px; }
+    .deliver { margin-top: 15px; padding-top: 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+    .deliver b { font-weight: 600; margin-right: 9px; }
+    .note { display: flex; gap: 12px; padding: 16px 19px; border-radius: 10px; background: var(--ice); margin-top: 20px; }
+    .note .icon { margin-top: 4px; color: var(--blue-text); }
+    .note p { font-size: 14.5px; color: var(--text); }
+    .note strong { margin-right: .55em; color: var(--blue-text); }
+    .boundary { border-left: 3px solid var(--blue); }
+    .consensus { background: var(--mint); border-left: 3px solid var(--green); }
+    .consensus strong, .consensus .icon { color: var(--green-text); }
+    .snippet { background: var(--wash); border: 1px solid var(--line); border-radius: 12px; margin: 16px 0 19px; overflow: hidden; }
+    .cap { justify-content: space-between; background: var(--soft); border-bottom: 1px solid var(--line); padding: 7px 12px 7px 18px; color: var(--body); font: 13px/1.6 var(--mono),var(--ui); }
+    .cap .icon, .copy .icon { width: 15px; height: 15px; }
+    .copy { gap: 6px; font: 13px/1.4 var(--ui); color: var(--body); padding: 5px 8px; flex: none; }
+    .copy:hover { background: var(--paper); box-shadow: var(--shadow); color: var(--blue-text); }
+    .copy.done { color: var(--green-text); }
+    pre { padding: 17px 20px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: 14px/1.8 var(--mono),var(--ui); tab-size: 2; }
+    pre code { padding: 0; background: none; font: inherit; color: var(--text); }
+    .tabs { display: flex; gap: 22px; margin: 16px 0 18px; border-bottom: 1px solid var(--line); }
+    [role="tab"] { color: var(--muted); font-size: 14.5px; font-weight: 550; padding: 9px 4px 11px; border-bottom: 2px solid transparent; margin-bottom: -1px; display: flex; align-items: center; gap: 8px; }
+    [role="tab"][aria-selected="true"] { color: var(--blue-text); border-color: var(--blue); }
+    [role="tab"]:hover { color: var(--blue-text); }
+    .tag { font-size: 11px; line-height: 1.65; font-weight: 550; background: var(--mint); color: var(--green-text); border: 1px solid var(--green-line); border-radius: 5px; padding: 0 5px; }
+    .prompt-card { display: flex; flex-direction: column; }
+    .card-head { justify-content: space-between; }
+    .card-head .copy { padding-right: 0; }
+    .prompt-card blockquote { margin: 11px 0 0; color: var(--body); font-size: 14.5px; }
+    .prompt-card blockquote code { display: block; margin: 5px 0; }
+    .trouble { margin-top: 12px; font-size: 14px; }
+    .guard .icon { color: var(--blue-text); width: 19px; height: 19px; }
+    footer h2 { font-size: 20px; margin-bottom: 18px; }
+    dl { font-size: 14px; }
+    dl > div { display: grid; grid-template-columns: 210px 1fr; gap: 16px; margin-top: 10px; }
+    dt { display: flex; align-items: center; gap: 8px; font-weight: 550; }
+    dt .tag { color: var(--muted); background: var(--wash); border-color: var(--line); white-space: nowrap; }
+    dt a { color: var(--blue-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--blue-line); }
+    dt a:hover { text-decoration-color: currentColor; }
+    dd { color: var(--muted); }
+    .baseline { margin-top: 16px; font-size: 13px; color: var(--muted); }
+    .baseline-fields { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; font-size: 12px; color: var(--muted); }
+    .end { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); font-size: 13px; justify-content: space-between; }
+    .end a:hover { color: var(--blue-text); }
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); color: var(--paper); background: var(--ink); padding: 10px 18px; border-radius: 9px; font-size: 14px; z-index: 20; width: max-content; max-width: 90%; }
+    @media (max-width: 1120px) {
+      :root { --rail: 226px; }
+      .frame { width: calc(100% - 48px); }
+      aside { padding-right: 19px; }
+      main { width: calc(100% - 38px); margin-right: 0; }
+      .card { padding: 18px; }
+    }
+    @media screen and (max-width: 960px) {
+      :root { --bar: 60px; }
+      .layout { display: block; }
+      .mobile-only { display: inline-flex !important; }
+      aside { display: none; position: fixed; z-index: 9; width: min(340px,90vw); padding: 25px 22px; left: 0; background: var(--paper); }
+      aside.open { display: block; }
+      .veil { position: fixed; z-index: 8; inset: var(--bar) 0 0; background: #07142a55; }
+      main { margin: auto; width: min(100%,820px); padding-top: 36px; }
+      h1 { font-size: clamp(34px,5.8vw,48px); }
+      .tools, .brand { gap: 9px; }
+    }
+    @media screen and (max-width: 820px), screen and (min-width: 961px) and (max-width: 1032px) {
+      .wide { display: none !important; }
+      .art > svg.narrow { display: block !important; max-width: 460px; margin: auto; }
+    }
+    @media screen and (max-width: 680px) {
+      .frame { width: calc(100% - 36px); }
+      .top-inner { width: calc(100% - 28px); }
+      .doc-label { display: none !important; }
+      .brand-mark { width: 28px; height: 28px; }
+      .author { font-size: 13px; }
+      .brand, .tools { gap: 5px; }
+      .export { font-size: 12px; gap: 5px; padding: 0 9px; height: 32px; }
+      .tool { width: 32px; height: 34px; }
+      body { font-size: 15px; }
+      main { padding-top: 32px; }
+      h1 { font-size: clamp(25px,6.86vw,39px); letter-spacing: -.05em; }
+      .lead { font-size: 15.5px; }
+      .prereq { font-size: 13px; }
+      .overview { margin-top: 22px; }
+      .chapter, #why, footer { margin-top: 34px; padding-top: 28px; }
+      h2 { font-size: 22px; gap: 10px; }
+      .chapter-no { line-height: 29px; font-size: 15px; min-width: 31px; margin-top: 1px; }
+      h3 { font-size: 18px; margin-top: 28px; }
+      h3.step { gap: 8px; }
+      .step span:first-child { font-size: 11px; }
+      .pair { grid-template-columns: 1fr; gap: 12px; }
+      .note { padding: 14px; gap: 8px; }
+      .tabs { gap: 13px; }
+      [role="tab"] { font-size: 13px; gap: 5px; padding-inline: 1px; }
+      [role="tab"] .icon { display: none; }
+      .cap { padding: 6px 9px 6px 13px; font-size: 12px; }
+      pre { padding: 14px; font-size: 13px; }
+      .compare, .compare tbody, .compare thead { display: block; }
+      .compare tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .compare thead th:first-child { display: none; }
+      .compare tbody th:first-child { width: auto; grid-column: 1 / -1; border-bottom: 0; padding-bottom: 0; font-size: 14px; }
+      .compare td, .compare th { padding: 10px 12px; font-size: 13px; }
+      .compare td + td, .compare thead th + th { border-left: 1px solid var(--line); }
+      .compare thead th:nth-child(2) { border-left: 0; }
+      .checks th:first-child { width: 31%; }
+      .checks th, .checks td { padding: 8px 10px; font-size: 13px; }
+      dl > div { display: block; }
+      dd { margin-top: 2px; }
+    }
+    @media screen and (max-width: 365px) {
+      .export .icon, .brand-mark { display: none; }
+      .top-inner, .tools { gap: 4px; }
+      .export { padding-inline: 6px; }
+      .frame { width: calc(100% - 24px); }
+      h1 { font-size: 6.9vw; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @page { size: A4; margin: 16mm 16mm 18mm; }
+    @media print {
+      * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      body { font-size: 10.5pt; line-height: 1.65; }
+      .tools, .progress, aside, .veil, .copy, .tabs, .end a, .toast, .mobile-only { display: none !important; }
+      .frame, main { width: 100%; max-width: none; margin: 0; padding: 0; }
+      .layout, .print-only, [role="tabpanel"][hidden] { display: block !important; }
+      .topbar { position: static; margin-bottom: 20px; }
+      .top-inner { height: 44px; }
+      .brand-mark { width: 27px; height: 27px; }
+      .chapter, #why { margin-top: 22px; padding-top: 15px; }
+      footer { margin-top: 16px; padding-top: 12px; }
+      footer h2 { margin-bottom: 10px; }
+      footer dl > div { margin-top: 6px; }
+      .baseline { margin-top: 10px; break-after: avoid; }
+      .baseline-fields { break-after: avoid; }
+      .end { margin-top: 14px; padding-top: 10px; }
+      h1 { font-size: 30pt; }
+      h2 { font-size: 18pt; }
+      h3 { font-size: 14pt; margin-top: 17px; }
+      h4.print-only { margin: 17px 0 8px; }
+      h1, h2, h3, h4, .cap, .kicker, thead { break-after: avoid; }
+      p { orphans: 2; widows: 2; }
+      .lead { font-size: 11pt; }
+      .art, .snippet, pre, .card, .note, tr, dl > div { break-inside: avoid; page-break-inside: avoid; }
+      .table-wrap, .snippet { overflow: visible; }
+      .card { padding: 12px; }
+      .pair { gap: 10px; }
+      .card p, .prompt-card blockquote, td, th, .note p, thead th, dl { font-size: 9.5pt; }
+      td, th { padding: 9px 12px; }
+      pre { font-size: 9pt; line-height: 1.6; padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></symbol>
+      <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9.1 9.1 0 0 1 9.9 3.2 9 9 0 1 0 20.8 14.1Z"/></symbol>
+      <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+      <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+      <symbol id="list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.4M3 12h.4M3 19h.4" stroke-width="2.1"/></symbol>
+      <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.7 2.7L16.5 9"/></symbol>
+      <symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7Zm0 0v6h5M9 12h6m-6 4h5"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+      <symbol id="arrows" viewBox="0 0 24 24"><path d="M3 7h18l-4-4m4 14H3l4 4"/></symbol>
+      <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9Zm1 4h4"/></symbol>
+      <symbol id="scope" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></symbol>
+      <symbol id="spark" viewBox="0 0 48 48"><path fill="currentColor" stroke="none" d="M24 0C26.6 15 33 21.4 48 24 33 26.6 26.6 33 24 48 21.4 33 15 26.6 0 24 15 21.4 21.4 15 24 0Z"/></symbol>
+      <symbol id="hex" viewBox="0 0 48 48"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21Z" fill="none" stroke="currentColor" stroke-width="3.7" stroke-linejoin="round"/><path d="m15 18 6 6-6 6m10 0h8" fill="none" stroke="currentColor" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    </defs>
+  </svg>
+  <header class="topbar">
+    <div class="frame top-inner row">
+      <div class="brand row">
+        <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+          <path d="m17 3-14 8v14l8 4.5V16l14-8Z" fill="var(--blue)"/>
+          <path d="m19 33 14-8V11l-8-4.5V20l-14 8Z" fill="var(--green)"/>
+          <path d="m11 16 14-8v6l-14 8Z" fill="var(--blue)" opacity=".45"/>
+          <path d="m25 20-14 8v-6l14-8Z" fill="var(--green)" opacity=".5"/>
+        </svg>
+        <span class="author">WAT</span>
+        <span class="doc-label row"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>技术指南</span>
+      </div>
+      <div class="tools row">
+        <button class="tool" id="theme" type="button" aria-label="切换到深色模式" title="切换到深色模式">
+          <svg class="icon moon" aria-hidden="true"><use href="#moon"/></svg><svg class="icon sun" aria-hidden="true"><use href="#sun"/></svg>
+        </button>
+        <button class="export" id="pdf" type="button"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>打印 / PDF</button>
+        <button class="tool mobile-only" id="menu-toggle" type="button" aria-label="切换目录" aria-expanded="false" aria-controls="sidebar"><svg class="icon" aria-hidden="true"><use href="#menu"/></svg></button>
+      </div>
+    </div>
+    <div class="progress" aria-hidden="true"></div>
+  </header>
+  <div class="frame layout">
+    <div class="veil" hidden></div>
+    <aside id="sidebar">
+      <div class="toc-label row"><svg class="icon" aria-hidden="true"><use href="#list"/></svg>本页目录</div>
+      <nav class="toc" aria-label="文档章节">
+        <a href="#overview" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#grid"/></svg>指南概览</a>
+        <a href="#why"><span class="num">01</span>为什么协作？</a>
+        <div class="sub"><a href="#roles">角色与分工</a></div>
+        <a href="#handoff"><span class="num">02</span>方式一 · Prompt 交接</a>
+        <div class="sub">
+          <a href="#prepare">生成结构化 Prompt</a>
+          <a href="#deliver">准备交接材料</a>
+          <a href="#verify">执行与复核</a>
+        </div>
+        <a href="#cast"><span class="num">03</span>方式二 · CLI 互调</a>
+        <div class="sub">
+          <a href="#install" aria-label="STEP 01 安装 agent-cast">安装 agent-cast</a>
+          <a href="#preflight" aria-label="STEP 02 首次互调自检">首次互调自检</a>
+          <a href="#commands" aria-label="STEP 03 常用协作口令">常用协作口令</a>
+        </div>
+        <a href="#choice"><span class="num">04</span>选型与协作护栏</a>
+        <div class="sub"><a href="#compare">选型速查表</a><a href="#rules">协作护栏与分歧仲裁</a></div>
+        <div class="nav-end"><a href="#index"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>工具与标准索引</a></div>
+      </nav>
+    </aside>
+    <main>
+      <section id="overview" aria-labelledby="title">
+        <div class="kicker row" lang="en">CLI WORKFLOW GUIDE</div>
+        <h1 id="title">Gemini <span class="times">×</span> Codex <span class="title-cn">协作指南</span></h1>
+        <p class="lead">用 Gemini 理清需求，让 Codex 实现并验证。需要交叉审阅时，可在主 CLI 会话中调用另一 CLI。</p>
+        <p class="prereq row"><svg class="icon" aria-hidden="true"><use href="#check"/></svg><span>前置条件：你已能熟练使用 <code>gemini</code> 与 <code>codex</code> 命令。</span></p>
+        <figure class="art overview" aria-label="两种协作路径总览">
+          <svg class="icons" width="0" height="0" aria-hidden="true">
+            <defs>
+              <linearGradient id="shine" x2=".6" y2="1"><stop stop-color="var(--chip-top)"/><stop offset="1" stop-color="var(--chip-top)" stop-opacity=".6"/></linearGradient>
+              <linearGradient id="rim"><stop stop-color="var(--chip-glow)"/><stop offset=".49" stop-color="var(--chip-glow)" stop-opacity=".65"/><stop offset=".51" stop-color="var(--chip-glow)" stop-opacity=".15"/><stop offset="1" stop-color="var(--chip-glow)" stop-opacity=".52"/></linearGradient>
+              <path id="tile" d="M-83-6-12-44Q0-50 12-44L83-6Q94 0 83 6L12 44Q0 50-12 44L-83 6Q-94 0-83-6Z"/>
+              <path id="side" d="M-88.5 0v12q0 3 5.5 6l71 38q12 6 24 0l71-38q5.5-3 5.5-6V0L0 44Z"/>
+              <g id="layer" fill="currentColor" stroke="currentColor" stroke-width="1.3">
+                <use href="#side"/><use href="#side" fill="url(#rim)" stroke-opacity=".5"/>
+                <use href="#tile" fill="var(--paper)"/><use href="#tile" fill-opacity=".24"/>
+                <path d="M-78 11v6m6-3v6m6-3v6m6-3v6m6-3v6M65 20l11-6" fill="none" stroke="var(--paper)" stroke-width="2" stroke-linecap="round" opacity=".87"/>
+              </g>
+              <g id="stack">
+                <use href="#tile" y="67" fill="currentColor" opacity=".07" transform="scale(1.08 1)"/>
+                <use href="#tile" y="59" fill="currentColor" opacity=".09"/>
+                <use href="#layer" y="48" opacity=".55"/>
+                <use href="#layer" y="24" opacity=".82"/>
+                <use href="#layer"/>
+                <use href="#tile" fill="url(#shine)" stroke="currentColor" stroke-width="1.5"/>
+                <use href="#tile" transform="scale(.89 .86)" fill="none" stroke="currentColor" opacity=".28"/>
+              </g>
+              <g id="blue-chip" color="var(--blue)">
+                <use href="#stack"/>
+                <use href="#spark" x="-29" y="-29" width="58" height="58" transform="scale(1.14 .84)"/>
+              </g>
+              <g id="green-chip" color="var(--green)">
+                <use href="#stack"/>
+                <use href="#hex" x="-27" y="-27" width="54" height="54" transform="scale(1.14 .86)"/>
+              </g>
+              <g id="circuit" stroke="var(--trace)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.25">
+                <path d="M-73 38h-34l-27-16h-27M-70 57h-46l-39 23M-60 79h-38l-27 16M-58 6l-39-23h-30M-43-11l-48-29h-14M48-6l58-33h51l19-11M55 73l61 35h38l16 10"/>
+                <g fill="var(--paper)"><circle cx="-127" cy="-17" r="3"/><circle cx="-105" cy="-40" r="3"/><circle cx="-125" cy="95" r="3"/><circle cx="176" cy="-50" r="3"/><circle cx="170" cy="118" r="3"/></g>
+              </g>
+            </defs>
+          </svg>
+          <svg class="wide" viewBox="0 0 840 304" role="img" aria-label="方式一，Gemini 通过 Prompt 或 task.md 交给 Codex 执行。方式二，通过 agent-cast 在主 CLI 会话中调用另一 CLI。">
+            <use href="#circuit" transform="translate(154 101)"/><use href="#circuit" transform="translate(686 101) scale(-1 1)"/>
+            <g class="wire" style="stroke:var(--blue)">
+              <path d="M233 111h29q6 0 11-5l16-16q5-5 12-5h238q7 0 12 5l16 16q5 5 11 5h19"/>
+              <path d="m589 105 9 6-9 6" stroke-width="2.2"/>
+            </g>
+            <g class="wire" style="stroke:var(--green)">
+              <path d="M245 157h17q6 0 11 5l16 16q5 5 12 5h238q7 0 12-5l16-16q5-5 11-5h17" stroke-dasharray="5 5"/>
+              <path d="m253 151-9 6 9 6m334-12 9 6-9 6" stroke-width="2.2"/>
+            </g>
+            <use href="#blue-chip" x="154" y="101"/><use href="#green-chip" x="686" y="101"/>
+            <g class="name"><text x="154" y="245">Gemini CLI</text><text x="686" y="245">Codex CLI</text></g>
+            <g class="caption"><text x="154" y="269">需求拆解 · 方案设计</text><text x="686" y="269">代码实现 · 测试验证</text></g>
+            <text x="420" y="48" class="label">方式一 · 手动交接</text>
+            <rect x="306" y="64" width="228" height="42" rx="11" fill="var(--paper)" stroke="var(--blue-line)"/>
+            <svg class="icon gem" aria-hidden="true" x="328" y="76" width="18" height="18"><use href="#file"/></svg>
+            <text x="436" y="90" class="mono gem">Prompt / task.md</text>
+            <rect x="336" y="162" width="168" height="42" rx="11" fill="var(--paper)" stroke="var(--green-line)"/>
+            <svg class="icon cod" aria-hidden="true" x="358" y="174" width="18" height="18"><use href="#arrows"/></svg>
+            <text x="433" y="188" class="mono cod">agent-cast</text>
+            <text x="420" y="231" class="label">方式二 · CLI 互调</text>
+          </svg>
+          <svg class="narrow" viewBox="0 0 360 218" role="img" aria-label="Gemini 写 Prompt 或 task.md，Codex 编码验证。也可以通过 agent-cast 互调。">
+            <use href="#blue-chip" transform="translate(60 74) scale(.54)"/>
+            <use href="#green-chip" transform="translate(300 74) scale(.54)"/>
+            <g style="font-size:13px;font-weight:600">
+              <text x="180" y="32">方式一 · 手动交接</text>
+              <text x="180" y="56" class="gem">Prompt / task.md</text>
+              <text x="180" y="132" class="cod">agent-cast</text>
+              <text x="180" y="154">方式二 · CLI 互调</text>
+              <text x="60" y="174">Gemini CLI</text><text x="300" y="174">Codex CLI</text>
+            </g>
+            <path d="M116 75h127m-7-5 7 5-7 5" class="wire" style="stroke:var(--blue)"/>
+            <path d="M116 102h127" stroke-dasharray="4 4" class="wire" style="stroke:var(--green)"/>
+            <path d="m123 97-7 5 7 5m113-10 7 5-7 5" class="wire" style="stroke:var(--green)"/>
+            <g style="font-size:13px;fill:var(--muted)"><text x="60" y="194">拆解需求</text><text x="300" y="194">实现与验证</text></g>
+          </svg>
+        </figure>
+      </section>
+
+      <section id="why" class="chapter">
+        <h2><span class="chapter-no">01</span>为什么协作？</h2>
+        <p>两种做法都先写清目标、范围和验收条件，再按同一标准检查结果。双 CLI 分工只需一次任务交接，按需增加一次结果回传。</p>
+        <div class="table-wrap">
+          <table class="compare" aria-label="同一任务说明与验收标准下的执行方式对比">
+            <thead><tr><th scope="col">比较维度</th><th scope="col">单 CLI 结构化执行</th><th scope="col">双 CLI 分工执行</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">需求确认</th><td>同一 CLI 整理需求，你确认后由它执行。</td><td>一方整理需求，你确认后由另一方核对并执行。</td></tr>
+              <tr><th scope="row">审阅独立性</th><td>可另开会话复核，仍可能沿用同一模型的假设。</td><td>另一模型可独立找反例，也可能受共同假设影响。</td></tr>
+              <tr><th scope="row">上下文传递</th><td>同一会话可沿用前文，长任务仍需更新约束。</td><td>需显式传递约束、文件路径和验收依据。</td></tr>
+              <tr><th scope="row">调用与等待成本</th><td>只需安排实现与自检，另开审阅会话也会增加耗时。</td><td>另需准备交接材料或派发任务，等待对方返回。</td></tr>
+              <tr><th scope="row">适用边界</th><td>范围明确、测试充分、能快速验证的改动。</td><td>跨模块变更、方案取舍或值得独立复核的高风险改动。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="roles">角色与分工</h3>
+        <p>双模型协作的潜在收益来自职责分离和独立视角复核，实际效果取决于任务复杂度、上下文质量与客观验收。以下分工仅作示例，Gemini 与 Codex 的角色可随任务特点和模型能力变化而互换。</p>
+        <div class="pair">
+          <div class="card">
+            <h4 class="role-name gem row"><svg aria-hidden="true"><use href="#spark"/></svg>Gemini CLI</h4>
+            <p>整合长文档和分散的上下文，拆解需求，比较设计方案，把待确认的假设写进结构化 Prompt。</p>
+            <div class="deliver"><b class="gem">交付物</b>任务说明、约束清单、验收标准</div>
+          </div>
+          <div class="card">
+            <h4 class="role-name cod row"><svg aria-hidden="true"><use href="#hex"/></svg>Codex CLI</h4>
+            <p>定位涉及的文件，按范围编码、重构和排错，运行测试。作为审阅方时，逐项核对代码差异和回归风险。</p>
+            <div class="deliver"><b class="cod">交付物</b>代码改动、测试结果、未解决风险</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="handoff" class="chapter">
+        <h2><span class="chapter-no">02</span><span>方式一：Gemini 写 Prompt，Codex 执行</span></h2>
+        <p>无需额外插件。先确认五项任务说明，再选一种交接方式，最后向 Codex 发送一次执行指令。</p>
+        <figure class="art">
+          <svg class="wide" viewBox="0 0 840 186" role="img" aria-label="从模糊需求到 Gemini 拆解，再由 Codex 编码自测，可选回传结果到 Gemini 复核">
+            <path class="wire" d="M171 73h52m-8-5 8 5-8 5m201-5h58m-8-5 8 5-8 5m183-5h48m-8-5 8 5-8 5"/>
+            <rect x="26" y="40" width="145" height="66" rx="11" class="box"/>
+            <rect x="230" y="31" width="186" height="84" rx="12" class="blue-box"/>
+            <rect x="481" y="31" width="168" height="84" rx="12" class="green-box"/>
+            <rect x="704" y="40" width="110" height="66" rx="11" class="box"/>
+            <g class="label"><text x="98" y="78">模糊需求</text><text x="323" y="65" class="gem">Gemini 拆解</text><text x="565" y="65" class="cod">Codex 执行</text><text x="759" y="78">验收结果</text></g>
+            <g class="caption"><text x="323" y="92">Prompt / task.md</text><text x="565" y="92">读取 · 编码 · 自测</text></g>
+            <path class="wire" stroke-dasharray="4 5" d="M759 106v33q0 10-10 10H333q-10 0-10-10v-18"/>
+            <path class="wire" d="m317 129 6-9 6 9"/>
+            <rect x="414" y="132" width="254" height="32" fill="var(--wash)"/>
+            <text class="caption" x="541" y="154">可选 · 回传摘要与异常，复核迭代</text>
+          </svg>
+          <svg class="narrow" viewBox="0 0 360 226" role="img" aria-label="模糊需求由 Gemini 拆解，交给 Codex 编码自测，结果可回传复核">
+            <rect class="box" x="16" y="22" width="132" height="62" rx="10"/>
+            <rect class="blue-box" x="181" y="22" width="163" height="62" rx="10"/>
+            <rect class="green-box" x="181" y="137" width="163" height="62" rx="10"/>
+            <rect class="box" x="16" y="137" width="132" height="62" rx="10"/>
+            <g style="font-size:13px;font-weight:600"><text x="82" y="58">模糊需求</text><text class="gem" x="262" y="47">Gemini 拆解</text><text x="262" y="162" class="cod">Codex 执行</text><text x="82" y="173">验收结果</text></g>
+            <g style="font-size:13px;font-weight:500;fill:var(--muted)"><text x="262" y="67">Prompt / task.md</text><text x="262" y="182">编码与自测</text></g>
+            <path class="wire" d="M148 53h27m-6-5 6 5-6 5m93 26v47m-5-6 5 6 5-6m-86 43h-27m6-5-6 5 6 5"/>
+            <path class="wire" stroke-dasharray="4 4" d="M82 137v-27h125V89"/>
+            <path class="wire" d="m202 95 5-6 5 6"/>
+            <text x="143" y="100" style="font-size:13px;fill:var(--muted)">可选 · 回传复核</text>
+          </svg>
+        </figure>
+
+        <h3 class="step" id="prepare"><span>STEP 01</span>让 Gemini 生成结构化 Prompt</h3>
+        <p>把原始需求填到模板最后一行。先让 Gemini 标出缺失的信息，尤其是可修改的范围和能实际运行的测试命令。</p>
+        <div class="snippet">
+          <div class="cap row"><span>Gemini · 元提示词模板</span></div>
+          <pre><code>请把我的需求整理成可直接交给 Codex 的执行提示词。先只读检查相关文件，不修改代码。
+如果关键信息不足，先向我提问。确认后仅按以下五项输出：
+
+1. 任务目标：说明当前行为、期望结果和本轮不做的事。
+2. 文件范围：列出允许修改的相对路径，以及只可读取的文件。
+3. 约束与禁改项：写清兼容性要求、禁止触碰的目录、接口和依赖。
+4. 实现步骤：按顺序列出最小改动，标明需要暂停确认的条件。
+5. 验收与测试：列出可执行的检查命令、预期结果和边界用例。
+   无法确认的命令标注“待确认”，不要编造。
+
+我的需求：[填写需求、已有材料和限制]</code></pre>
+        </div>
+        <h3 class="step" id="deliver"><span>STEP 02</span>准备交接材料</h3>
+        <div class="switcher">
+          <div class="tabs" role="tablist" aria-label="交接方式">
+            <button id="paste-tab" type="button" role="tab" aria-controls="paste-panel" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>直接复制</button>
+            <button id="file-tab" type="button" role="tab" aria-controls="file-panel" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#file"/></svg>本地 task.md <span class="tag">推荐</span></button>
+          </div>
+          <div role="tabpanel" id="paste-panel" aria-labelledby="paste-tab" tabindex="0" hidden>
+            <h4 class="print-only">A　直接复制</h4>
+            <p>复制已确认的五项说明，粘贴到 Codex 输入框，先不发送。直接进入 STEP 03。</p>
+          </div>
+          <div role="tabpanel" id="file-panel" aria-labelledby="file-tab" tabindex="0">
+            <h4 class="print-only">B　通过本地 task.md 交接（推荐）</h4>
+            <p>确认两款 CLI 使用同一项目根目录。让 Gemini 写入五项说明，再按下方骨架核对文件内容。</p>
+            <div class="snippet">
+              <div class="cap row"><span>Gemini · 写入任务文件</span></div>
+              <pre><code>将刚才确认的五项任务说明写入项目根目录下的 .prompt/task.md。目录不存在时创建它；若文件已存在，先询问我。只写这份任务说明，不改业务代码。</code></pre>
+            </div>
+            <div class="snippet">
+              <div class="cap row"><span>Markdown · .prompt/task.md</span></div>
+              <pre><code># [任务名称]
+
+## 1. 任务目标
+- 当前行为：[现状]
+- 期望行为：[可观察的结果]
+- 本轮不做：[明确排除项]
+
+## 2. 文件范围
+- 允许修改：[相对路径]
+- 仅供读取：[相对路径]
+
+## 3. 约束与禁改项
+- 兼容性要求：[版本、数据格式]
+- 禁止修改：[目录、接口和依赖]
+
+## 4. 实现步骤
+1. 核对 [入口、调用关系与已有测试]
+2. 完成 [最小改动]，补充 [必要测试]
+- 暂停确认条件：[范围变化、约束冲突等]
+
+## 5. 验收与测试
+- [ ] 执行 [项目检查命令，未知则标注“待确认”]，预期 [退出码与关键输出]
+- [ ] 在 [边界输入] 下得到 [预期行为]</code></pre>
+            </div>
+            <p><strong>版本管理</strong>　建议将 <code>.prompt/</code> 加入 <code>.gitignore</code> 或本地 <code>.git/info/exclude</code>，避免过程文件误提交或混入 <code>git diff --cached</code>。忽略规则对已跟踪文件无效。团队如需留档，可先脱敏再显式纳入版本库。</p>
+          </div>
+        </div>
+        <h3 class="step" id="verify"><span>STEP 03</span>交给 Codex 执行并验收</h3>
+        <div class="note boundary">
+          <svg class="icon" aria-hidden="true"><use href="#check"/></svg>
+          <p><strong>两版任选其一，发送一次即可，切勿重复发送。</strong>文件交接可原样使用。直接复制时，把首句“读取 <code>.prompt/task.md</code>。”替换为刚才粘贴的五项说明，保留其余指令后一并发送。</p>
+        </div>
+        <div class="snippet">
+          <div class="cap row"><span>Codex · 简短执行指令</span></div>
+          <pre><code>读取 .prompt/task.md。
+先复述目标并列出改动清单，保留已有修改。若有冲突或需越界，暂停询问。否则按范围实现并自测，报告改动、测试结果与未验证项。</code></pre>
+        </div>
+        <div class="snippet">
+          <div class="cap row"><span>Codex · 完整验收指令</span></div>
+          <pre><code>读取 .prompt/task.md。
+先复述你对目标、约束和验收条件的理解，按文件列出改动清单。
+核对当前工作区，保留已有修改。若范围不清、存在冲突或需要越界，请暂停并询问。
+确认无冲突后动手实现，按任务说明逐项自测并检查最终差异。
+交付时列出改动摘要、实际执行的命令、结果与剩余风险。未运行的检查请说明原因。</code></pre>
+        </div>
+        <div class="note">
+          <svg class="icon" aria-hidden="true"><use href="#arrows"/></svg>
+          <p><strong>可选 · 回传复核</strong>把改动摘要、未通过的验收项和相关报错发回 Gemini，请它对照原目标找出遗漏。若需修正，只更新受影响的条目，修正后重跑相关测试。全部通过即可结束。</p>
+        </div>
+      </section>
+
+      <section class="chapter" id="cast">
+        <h2><span class="chapter-no">03</span><span>方式二：通过 agent-cast 互调</span></h2>
+        <p>在主 CLI 会话中调用另一 CLI，让它独立出方案、审设计，或担任独立评委打分把关。Gemini 和 Codex 都可担任主控，收到结果后再对照本地文件和测试核验结论。</p>
+        <figure class="art">
+          <svg class="wide" viewBox="0 0 840 202" role="img" aria-label="在主 CLI 会话中通过 agent-cast 调用另一 CLI，收回意见并核验">
+            <rect class="blue-box" x="25" y="32" width="180" height="86" rx="12"/>
+            <rect class="box" x="272" y="32" width="296" height="86" rx="12"/>
+            <rect class="green-box" x="635" y="32" width="180" height="86" rx="12"/>
+            <g class="label"><text class="gem" x="115" y="67">主 CLI 会话</text><text x="420" y="67">agent-cast</text><text class="cod" x="725" y="67">另一 CLI</text></g>
+            <g class="caption">
+              <text x="115" y="93">Codex 或 Gemini</text>
+              <text x="420" y="93" style="font-family:var(--mono)">~/.agents/skills/agent-cast</text>
+              <text x="725" y="93">独立分析 · 审阅</text>
+            </g>
+            <path class="wire" d="M205 75h60m-8-6 8 6-8 6m311-6h60m-8-6 8 6-8 6"/>
+            <path class="wire" stroke-dasharray="4 5" d="M725 118v30q0 10-10 10H125q-10 0-10-10v-24"/>
+            <path class="wire" d="m109 132 6-9 6 9"/>
+            <rect x="310" y="140" width="220" height="36" fill="var(--wash)"/>
+            <text class="caption" x="420" y="163">返回意见 · 主 CLI 汇总核验</text>
+          </svg>
+          <svg class="narrow" viewBox="0 0 360 233" role="img" aria-label="在主 CLI 会话中通过 agent-cast 调用另一 CLI，返回后由主 CLI 核验">
+            <rect class="blue-box" x="16" y="21" width="138" height="53" rx="10"/>
+            <rect class="green-box" x="206" y="21" width="138" height="53" rx="10"/>
+            <rect class="box" x="32" y="119" width="296" height="56" rx="10"/>
+            <text class="gem label" x="85" y="53">主 CLI 会话</text><text class="cod label" x="275" y="53">另一 CLI</text>
+            <path class="wire" d="M85 74v39m-5-7 5 7 5-7m185 13V80m-5 7 5-7 5 7"/>
+            <text x="180" y="141" style="font-size:14px;font-weight:600">agent-cast</text>
+            <text x="180" y="162" style="font:13px var(--mono);fill:var(--muted)">~/.agents/skills/agent-cast</text>
+            <path class="wire" stroke-dasharray="4 4" d="M206 48h-46"/>
+            <path class="wire" d="m166 43-6 5 6 5"/>
+            <text class="caption" x="180" y="207">意见返回后，由主 CLI 汇总核验</text>
+          </svg>
+        </figure>
+
+        <h3 class="step" id="install"><span>STEP 01</span>安装到通用技能目录</h3>
+        <p>若两款 CLI 均支持并启用了用户级技能发现，可共用 <code>~/.agents/skills/agent-cast/</code>。自动安装与手动安装任选一种。</p>
+        <p><strong>自动安装。</strong>在当前 CLI 中发送以下指令。安装第三方技能前，先核对仓库来源、技能说明和它会运行的命令。</p>
+        <div class="snippet">
+          <div class="cap row"><span>Gemini / Codex · 自动安装</span></div>
+          <pre><code>请检查并安装这个技能：
+https://github.com/KKKKhazix/khazix-skills/tree/main/agent-cast
+
+只将仓库中的 agent-cast 子目录安装到 ~/.agents/skills/agent-cast。
+先检查 SKILL.md 和相关脚本。遇到额外权限要求或已有安装时先询问。
+完成审阅后，先向我报告提交哈希、脚本用途、权限需求及潜在风险，等待我明确确认后再执行安装。
+安装后核对目标目录中的 SKILL.md，并告诉我如何在当前 CLI 中确认技能已被识别。</code></pre>
+        </div>
+        <p><strong>手动安装。</strong>按系统选择脚本。确认复制前，记录提交哈希，阅读 <code>SKILL.md</code>，按显示的临时路径检查相关脚本。仅在认可来源、命令和权限后输入 <code>yes</code>。退出时自动清理临时目录。</p>
+        <div class="switcher">
+          <div class="tabs" role="tablist" aria-label="手动安装系统">
+            <button type="button" role="tab" id="win-tab" aria-selected="true" aria-controls="win-panel">Windows PowerShell</button>
+            <button type="button" role="tab" id="unix-tab" aria-selected="false" aria-controls="unix-panel" tabindex="-1">macOS &amp; Linux</button>
+          </div>
+          <div id="win-panel" role="tabpanel" aria-labelledby="win-tab" tabindex="0">
+            <h4 class="print-only">Windows PowerShell</h4>
+            <div class="snippet">
+              <div class="cap row"><span>PowerShell · agent-cast</span></div>
+              <pre><code>&amp; {
+  $ErrorActionPreference = 'Stop'
+  $skills = Join-Path $HOME '.agents\skills'
+  $dest = Join-Path $skills 'agent-cast'
+  if (Test-Path -LiteralPath $dest) { throw "目录已存在：$dest" }
+
+  $repo = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+  try {
+    $prevEap = $ErrorActionPreference
+    try {
+      $ErrorActionPreference = 'Continue'
+      git clone --quiet --depth 1 https://github.com/KKKKhazix/khazix-skills.git $repo
+      if ($LASTEXITCODE -ne 0) { throw '克隆失败' }
+    } finally {
+      $ErrorActionPreference = $prevEap
+    }
+    git -C $repo rev-parse --short HEAD
+    if ($LASTEXITCODE -ne 0) { throw '无法核对提交' }
+    $src = Join-Path $repo 'agent-cast'
+    Write-Host "审阅目录：$src"
+    Get-Content -LiteralPath (Join-Path $src 'SKILL.md') -Encoding UTF8
+    if ((Read-Host '已核对提交、说明与脚本？输入 yes 安装') -ne 'yes') { return }
+    if (Test-Path -LiteralPath $dest) { throw "目录已存在：$dest" }
+    New-Item -ItemType Directory -Path $skills -Force | Out-Null
+    Copy-Item -LiteralPath $src -Destination $dest -Recurse
+    Get-Item -LiteralPath (Join-Path $dest 'SKILL.md')
+  } finally {
+    if (Test-Path -LiteralPath $repo) {
+      Remove-Item -LiteralPath $repo -Recurse -Force
+    }
+  }
+}</code></pre>
+            </div>
+          </div>
+          <div id="unix-panel" role="tabpanel" aria-labelledby="unix-tab" tabindex="0" hidden>
+            <h4 class="print-only">macOS &amp; Linux</h4>
+            <div class="snippet">
+              <div class="cap row"><span>Shell · agent-cast</span></div>
+              <pre><code>(
+  set -eu
+  skills="$HOME/.agents/skills"
+  dest="$skills/agent-cast"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    printf '目录已存在：%s\n' "$dest" &gt;&amp;2
+    exit 1
+  fi
+
+  repo=$(mktemp -d)
+  trap 'rm -rf "$repo"' EXIT INT TERM
+  git clone --quiet --depth 1 https://github.com/KKKKhazix/khazix-skills.git "$repo"
+  git -C "$repo" rev-parse --short HEAD
+  printf '审阅目录：%s\n' "$repo/agent-cast"
+  cat "$repo/agent-cast/SKILL.md"
+  printf '\n已核对提交、说明与脚本？输入 yes 安装：'
+  IFS= read -r answer
+  [ "$answer" = yes ] || exit 0
+  if [ -e "$dest" ] || [ -L "$dest" ]; then exit 1; fi
+  mkdir -p "$skills"
+  cp -R "$repo/agent-cast" "$dest"
+  ls -l "$dest/SKILL.md"
+)</code></pre>
+            </div>
+          </div>
+        </div>
+        <p><strong>更新与卸载</strong>　更新前备份并移出旧的 <code>agent-cast</code> 目录，复核新提交后重新安装并自检。卸载时只移除该技能目录，重启相关会话。</p>
+        <div class="note">
+          <svg class="icon" aria-hidden="true"><use href="#check"/></svg>
+          <p><strong>确认技能已被发现</strong>重启两款 CLI，在技能列表中查找 <code>agent-cast</code>（支持时用 <code>/skills</code>）。若缺失，核对 <code>~/.agents/skills/agent-cast/SKILL.md</code> 和技能发现设置。文件存在只能证明已复制。</p>
+        </div>
+        <h3 class="step" id="preflight"><span>STEP 02</span>首次互调自检</h3>
+        <p>先确认被调用方的项目访问权限为只读。若没有 <code>README.md</code>，换成已有的非敏感文件。自检前后各核对一次工作区状态与文件内容。</p>
+        <div class="snippet">
+          <div class="cap row"><span>主 CLI · 最小只读自检</span></div>
+          <pre><code>通过 agent-cast 调用另一 CLI 一次，让它在当前项目根目录只读 README.md，返回实际工作目录、相对路径和首个标题原文。双方均不得创建、修改或删除文件，不得反调。
+展示实际派发记录和对方原始返回。若调用失败，原样报错，不得自行代答。</code></pre>
+        </div>
+        <div class="table-wrap">
+          <table class="checks" aria-label="首次互调验收">
+            <thead><tr><th scope="col">检查项</th><th scope="col">通过条件</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">技能发现</th><td>主 CLI 的技能列表中可见 <code>agent-cast</code>。</td></tr>
+              <tr><th scope="row">实际派发</th><td>工具调用记录中能核对目标 CLI、输入和执行状态。</td></tr>
+              <tr><th scope="row">工作目录一致</th><td>对方返回的目录与当前项目根目录一致。</td></tr>
+              <tr><th scope="row">结果回传</th><td>原始返回中的相对路径和标题与本地文件一致。</td></tr>
+              <tr><th scope="row">工作区状态与内容一致性</th><td>自检前后 <code>git --no-optional-locks status --short -uall</code> 输出一致。对原有改动，再比对前后的 <code>git diff</code>（已暂存的用 <code>git diff --cached</code>）或文件哈希，确认内容未变。未跟踪文件用哈希核对。只读沙箱负责限制写入权限，Git 前后对比用于事后发现异常。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="trouble"><strong>调用失败时</strong>　检查同一 shell 的 <code>PATH</code> 能否找到 <code>gemini</code> 和 <code>codex</code>、两者是否均已登录，以及沙箱和网络策略是否允许子进程调用另一 CLI 并访问所需服务。</p>
+
+        <h3 class="step" id="commands"><span>STEP 03</span>常用协作口令</h3>
+        <p>在主 CLI 会话中发送口令，使用前替换方括号中的内容。后两条专门用于让 Gemini 担任独立评委，同时兼顾技术严谨度与表达可读性。</p>
+        <div class="note boundary">
+          <svg class="icon" aria-hidden="true"><use href="#scope"/></svg>
+          <p><strong>权限边界</strong>提示词用于划定任务边界，实际读写权限取决于被调用 CLI 的沙箱配置与运行环境。调用评委或审阅方前，先确认其仅具备只读权限，避免意外改写本地文件。</p>
+        </div>
+        <div class="pair">
+          <div class="card prompt-card">
+            <div class="card-head row"><h4>独立出方案</h4></div>
+            <blockquote>用 agent-cast 让 Gemini 基于原始需求独立出一份方案，先别给它看当前方案。只读 [相关文件]，不改文件。再由你对比两份方案的成本、风险与适用条件。</blockquote>
+          </div>
+          <div class="card prompt-card">
+            <div class="card-head row"><h4>交叉审设计</h4></div>
+            <blockquote>用 agent-cast 让 Codex 审一下这份设计，只读 [设计文档与相关接口]，不改文件。重点找边界漏洞、异常路径和兼容性问题，每条意见附触发条件。</blockquote>
+          </div>
+          <div class="card prompt-card">
+            <div class="card-head row"><h4>让 Gemini 当独立评委（盲审打分）</h4></div>
+            <blockquote>用 agent-cast 让 Gemini 扮演独立盲审评委，只读 [目标文件]，仅按 [评分标准] 客观打分，不改文件。别客套，直接用大白话讲清哪里真有硬伤、哪里逻辑断层或读着拗口，按 P0 必改与 P1 建议分级，并给出每条的明确改法。</blockquote>
+          </div>
+          <div class="card prompt-card">
+            <div class="card-head row"><h4>让 Gemini 终审把关（严谨 + 说人话）</h4></div>
+            <blockquote>用 agent-cast 让 Gemini 对 [修改后的内容] 做终审复核，只读不改文件。同时守住两条线：技术上核对边界条件、命令与结论是否经得起推敲；表达上把生硬堆砌和废话改成清晰人话，标出仍需打磨的地方，或确认已可交付。</blockquote>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="choice">
+        <h2><span class="chapter-no">04</span>怎么选？选型与协作护栏</h2>
+        <p>需要反复核对一份稳定的任务说明时，选文件交接。只想补一次独立审阅时，可在主 CLI 会话中调用另一 CLI。</p>
+        <h3 id="compare">选型速查表</h3>
+        <div class="table-wrap">
+          <table class="compare" aria-label="两种协作方式的九项对比">
+            <thead><tr><th scope="col">比较维度</th><th scope="col" class="gem">方式一 · Prompt / 文件交接</th><th scope="col" class="cod">方式二 · agent-cast 互调</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">技能安装</th><td>无需额外技能。</td><td>安装 agent-cast，并通过首次互调自检。</td></tr>
+              <tr><th scope="row">任务粒度</th><td>短任务直接粘贴，多文件或分阶段任务写入 task.md。</td><td>适合可单独描述、能独立验收的子任务。</td></tr>
+              <tr><th scope="row">人工介入</th><td>人来定稿、交接，逐轮决定是否继续。</td><td>人指定目标与权限，主 CLI 派发和汇总，人做最终决策。</td></tr>
+              <tr><th scope="row">上下文体量</th><td>长材料先提炼成任务文件，保留原始文档路径。</td><td>只传必要片段和路径，不能假定双方共享会话历史。</td></tr>
+              <tr><th scope="row">切换成本</th><td>需切换会话，文件交接可省去长文本复制。</td><td>无需切换会话，仍有额外调用的耗时和额度消耗。</td></tr>
+              <tr><th scope="row">触发时机</th><td>立项、接口调整、跨模块重构前。</td><td>方案有分歧、排错遇阻、提交前审查差异时。</td></tr>
+              <tr><th scope="row">主要失效原因</th><td>任务说明过期，或整理时遗漏关键约束。</td><td>调用失败、上下文缺失或双方权限不一致。</td></tr>
+              <tr><th scope="row">可追溯性</th><td>保留任务文档与对应的变更记录。</td><td>依赖实际派发与返回日志，需确认是否留存。</td></tr>
+              <tr><th scope="row">数据边界</th><td>审校粘贴内容与交接文件，移除敏感信息。</td><td>核对传递的上下文、接收方及其可访问的路径。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <svg class="icon" aria-hidden="true"><use href="#bulb"/></svg>
+          <p><strong>混合使用</strong>立项或大改动前，用方式一把范围和验收标准写入 <code>task.md</code>。实现中遇到分歧、交付前想请独立评委把关时，再用方式二请另一方只读评审。最后回到原清单逐项验收。</p>
+        </div>
+        <h3 id="rules">协作护栏与分歧仲裁</h3>
+        <div class="pair guard">
+          <div class="card">
+            <h4 class="row"><svg class="icon" aria-hidden="true"><use href="#scope"/></svg>写清文件边界</h4>
+            <p>明确允许修改、仅可读取和禁止触碰的路径。需要扩大范围时先停下确认，避免把无关改动带进交付。</p>
+          </div>
+          <div class="card">
+            <h4 class="row"><svg class="icon" aria-hidden="true"><use href="#check"/></svg>让验收结果可观察</h4>
+            <p>每轮至少给出一个能验证的条件，如编译退出码、单测结果或特定操作后的页面表现。把未运行项单独列出。</p>
+          </div>
+          <div class="card">
+            <h4 class="row"><svg class="icon" aria-hidden="true"><use href="#eye"/></svg>审阅时保持只读</h4>
+            <p>明确要求“只分析，不改文件”。审阅方提供位置和复现条件，实施方统一修改，避免双方同时写入工作区。</p>
+          </div>
+          <div class="card">
+            <h4 class="row"><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg>只做单层派发</h4>
+            <p>小改动由一个 CLI 完成。确需委派时，禁止被调用方反调主控或继续派发。缺少信息时直接返回问题。</p>
+          </div>
+        </div>
+        <div class="note consensus">
+          <svg class="icon" aria-hidden="true"><use href="#check"/></svg>
+          <p><strong>分歧仲裁</strong>两模型意见一致不能替代测试通过。意见相左时，以原始需求、最小复现行为和客观测试结果裁决，不以模型语气的自信程度为准。需求仍有歧义时，先向提出者确认。</p>
+        </div>
+      </section>
+
+      <footer id="index">
+        <h2>工具与标准索引</h2>
+        <dl>
+          <div><dt><a href="https://github.com/google-gemini/gemini-cli" target="_blank" rel="noopener noreferrer">Google Gemini CLI</a><span class="tag">官方 CLI</span></dt><dd>核对命令、配置与当前版本支持的技能功能。</dd></div>
+          <div><dt><a href="https://github.com/openai/codex" target="_blank" rel="noopener noreferrer">OpenAI Codex CLI</a><span class="tag">官方 CLI</span></dt><dd>核对命令、沙箱权限与审批设置。</dd></div>
+          <div><dt><a href="https://agentskills.io/" target="_blank" rel="noopener noreferrer">Agent Skills</a><span class="tag">开放标准</span></dt><dd>查阅技能目录结构与 <code>SKILL.md</code> 格式。</dd></div>
+          <div><dt><a href="https://github.com/KKKKhazix/khazix-skills/tree/main/agent-cast" target="_blank" rel="noopener noreferrer">agent-cast</a><span class="tag">社区技能</span></dt><dd>审阅第三方技能的派发方式、脚本和权限要求。</dd></div>
+        </dl>
+        <p class="baseline"><strong>适用说明</strong>　整理于 2026 年 12 月，基于 Gemini CLI 与 Codex CLI 的通用技能路径规范。第三方技能以安装时的实际提交哈希与 <code>SKILL.md</code> 为准。</p>
+        <div class="end row"><span>Gemini × Codex 协作指南</span><a class="row" href="#overview">回到顶部<svg class="icon" aria-hidden="true"><use href="#up"/></svg></a></div>
+      </footer>
+    </main>
+  </div>
+  <div class="toast" role="status" aria-live="polite" hidden></div>
+  <script>
+    (() => {
+      'use strict';
+      const $ = (s, root = document) => root.querySelector(s);
+      const all = (s, root = document) => Array.from(root.querySelectorAll(s));
+      const html = document.documentElement;
+      const theme = $('#theme');
+      function themeLabel() {
+        const label = html.dataset.theme === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+        theme.title = label;
+        theme.setAttribute('aria-label', label);
+      }
+      themeLabel();
+      theme.addEventListener('click', () => {
+        html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('cli-guide-theme', html.dataset.theme); } catch {}
+        themeLabel();
+      });
+      $('#pdf').addEventListener('click', () => window.print());
+
+      all('.switcher').forEach(group => {
+        const tabs = all('[role="tab"]', group);
+        function select(tab) {
+          tabs.forEach(item => {
+            const current = item === tab;
+            item.setAttribute('aria-selected', String(current));
+            item.tabIndex = current ? 0 : -1;
+            document.getElementById(item.getAttribute('aria-controls')).hidden = !current;
+          });
+          scheduleReading();
+        }
+        tabs.forEach((tab, i) => {
+          tab.addEventListener('click', () => select(tab));
+          tab.addEventListener('keydown', event => {
+            const next = { ArrowLeft: (i + tabs.length - 1) % tabs.length,
+              ArrowRight: (i + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+            if (typeof next !== 'number') return;
+            event.preventDefault();
+            select(tabs[next]);
+            tabs[next].focus();
+          });
+        });
+      });
+
+      const toast = $('.toast');
+      let toastTimer;
+      function announce(message) {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.hidden = false;
+        toastTimer = setTimeout(() => { toast.hidden = true; }, 3000);
+      }
+      async function copyContent(source) {
+        const content = source.textContent.trim();
+        try {
+          await navigator.clipboard.writeText(content);
+          return true;
+        } catch {
+          // 本地文件或无剪贴板权限时使用传统复制接口。
+          const previous = document.activeElement;
+          const area = document.createElement('textarea');
+          area.value = content;
+          area.readOnly = true;
+          area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+          document.body.append(area);
+          let ok = false;
+          try {
+            area.select();
+            ok = document.execCommand('copy');
+          } catch {} finally {
+            area.remove();
+            if (previous) previous.focus({ preventScroll: true });
+          }
+          if (!ok) {
+            const range = document.createRange();
+            range.selectNodeContents(source);
+            const selection = window.getSelection();
+            if (selection) {
+              selection.removeAllRanges();
+              selection.addRange(range);
+            }
+          }
+          return ok;
+        }
+      }
+      all('.snippet, .prompt-card').forEach(block => {
+        const source = $('pre code, blockquote', block);
+        const bar = $('.cap, .card-head', block);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'copy';
+        button.setAttribute('aria-label', '复制' + bar.textContent.trim());
+        const original = '<svg class="icon" aria-hidden="true"><use href="#copy"></use></svg>复制';
+        button.innerHTML = original;
+        let timer;
+        button.addEventListener('click', async () => {
+          const copied = await copyContent(source);
+          if (!copied) {
+            announce('已选中内容，请使用系统复制命令');
+            return;
+          }
+          clearTimeout(timer);
+          button.classList.add('done');
+          button.textContent = '已复制 ✓';
+          button.setAttribute('aria-label', '已复制');
+          timer = setTimeout(() => {
+            button.classList.remove('done');
+            button.innerHTML = original;
+            button.setAttribute('aria-label', '复制' + bar.firstElementChild.textContent.trim());
+          }, 1800);
+        });
+        bar.append(button);
+      });
+
+      const menu = $('#menu-toggle');
+      const sidebar = $('#sidebar');
+      const veil = $('.veil');
+      const main = $('main');
+      const footer = $('footer');
+      const links = all('.toc a');
+      function showMenu(open) {
+        const isOpen = !veil.hidden;
+        if (open === isOpen) return;
+        menu.setAttribute('aria-expanded', String(open));
+        sidebar.classList.toggle('open', open);
+        veil.hidden = !open;
+        main.inert = open;
+        footer.inert = open;
+        if (open) {
+          const current = $('.toc a[aria-current]', sidebar) || links[0];
+          current.focus();
+        } else if (window.innerWidth <= 960) {
+          menu.focus({ preventScroll: true });
+        }
+      }
+      menu.addEventListener('click', () => showMenu(veil.hidden));
+      veil.addEventListener('click', () => showMenu(false));
+      sidebar.addEventListener('click', e => {
+        if (e.target.closest('a')) showMenu(false);
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !veil.hidden) showMenu(false);
+      });
+
+      const targets = links.map(link => document.getElementById(link.hash.slice(1)));
+      const progress = $('.progress');
+      const header = $('.topbar');
+      let active = 0;
+      let pending = false;
+      function reading() {
+        pending = false;
+        const length = html.scrollHeight - window.innerHeight;
+        const offset = Math.max(0, window.scrollY);
+        const fraction = length > 0 ? Math.min(1, offset / length) : 0;
+        progress.style.transform = 'scaleX(' + fraction + ')';
+        let current = 0;
+        targets.forEach((target, i) => {
+          if (target.getBoundingClientRect().top <= header.offsetHeight + 48) current = i;
+        });
+        if (length > 0 && offset >= length - 2) current = links.length - 1;
+        if (current !== active) {
+          links[active].removeAttribute('aria-current');
+          links[current].setAttribute('aria-current', 'location');
+          active = current;
+          if (sidebar.offsetHeight && !sidebar.classList.contains('open')) {
+            const pos = links[current].getBoundingClientRect();
+            if (pos.bottom > window.innerHeight || pos.top < header.offsetHeight) {
+              sidebar.scrollTop += pos.top - window.innerHeight / 2;
+            }
+          }
+        }
+      }
+      function scheduleReading() {
+        if (!pending) {
+          pending = true;
+          requestAnimationFrame(reading);
+        }
+      }
+      window.addEventListener('scroll', scheduleReading, { passive: true });
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 960) showMenu(false);
+        scheduleReading();
+      });
+      window.addEventListener('load', scheduleReading);
+      reading();
+    })();
+  </script>
+</body>
+</html>

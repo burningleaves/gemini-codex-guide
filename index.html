@@ -37,13 +37,20 @@
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + 28px); }
     body { margin: 0; background: var(--paper); color: var(--text); font: 16px/1.8 var(--ui); -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; isolation: isolate; }
-    .watermark { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: .065; font-size: clamp(11px, 1.35vw, 17px); }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: url("assets/yueju-ink-blue.png") center / min(66vmin, 760px) auto no-repeat;
+      mix-blend-mode: darken;
+      opacity: .06;
+    }
     .yueju-mark { flex: none; width: 42px; aspect-ratio: 320 / 294; margin-left: 24px; background: url("assets/yueju-mark-blue.svg") center / contain no-repeat; }
-    .ink-blue { display: var(--ink-blue-display, block); }
-    .ink-white { display: var(--ink-white-display, none); }
     @media screen {
       [data-theme="dark"] .yueju-mark { background-image: url("assets/yueju-mark-white.svg"); }
-      [data-theme="dark"] .watermark { opacity: .05; --ink-blue-display: none; --ink-white-display: block; }
+      [data-theme="dark"] body::before { background-image: url("assets/yueju-ink-white.png"); mix-blend-mode: lighten; opacity: .045; }
     }
     a { color: inherit; text-decoration: none; }
     button { cursor: pointer; font: inherit; color: inherit; background: none; border: 0; padding: 0; }
@@ -290,18 +297,6 @@
   </style>
 </head>
 <body>
-  <svg class="watermark" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-    <defs>
-      <pattern id="yueju-pattern" patternUnits="userSpaceOnUse" x="2em" y="6em" width="22em" height="26em">
-        <g id="yueju-ink">
-          <image class="ink-blue" href="assets/yueju-ink-blue.png" width="7em" height="7em"/>
-          <image class="ink-white" href="assets/yueju-ink-white.png" width="7em" height="7em"/>
-        </g>
-        <use href="#yueju-ink" x="11em" y="13em"/>
-      </pattern>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#yueju-pattern)"/>
-  </svg>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
       <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></symbol>
